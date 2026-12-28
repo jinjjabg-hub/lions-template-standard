@@ -1,0 +1,34 @@
+import Link from 'next/link';
+import { call, whoami } from '@/lib/supabase';
+import { redirect } from 'next/navigation';
+import { AutoSelect, Form, Submit } from '@/components/client';
+import { Basic, HomeF, Work } from '@/components/fields';
+import { Face } from '@/components/ui';
+import { logout, savePhoto, savePrivacy, saveProfile, saveSpouse } from '@/app/actions';
+import { ACTIONS, ITEMS, SCOPES, fmtPhone, fmtTime, type Scope } from '@/lib/text';
+export default async function Me({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+  if (!(await whoami()).clubs.length) redirect('/');
+  const v = await call('my_profile'), hi = (await searchParams).welcome;
+  // 연결 클럽 화면이 생기기 전까지는 두 범위만 고르게 한다
+  const scopes = (item: string): [string, string][] => (['private', 'club'] as Scope[]).filter((s) => !(item === 'name' && s === 'private')).concat(['private', 'club'].includes(v.privacy[item]) ? [] : [v.privacy[item]]).map((s) => [s, SCOPES[s]]);
+  return <>
+    <h1>내 정보</h1>
+    {hi && <p className="msg ok">가입했습니다. 내 정보가 맞는지, 누구에게 보일지 한 번 봐 주세요.</p>}
+    <section className="card"><div className="row" style={{ gap: 18 }}><Face id={v.id} name={v.name} has={v.has_photo} big /><div className="grow"><h2>{v.name}</h2><p>{fmtPhone(v.phone)}</p><p className="sub">이름과 번호는 총무가 고칩니다.</p></div></div>
+      <details><summary>사진 바꾸기</summary><Form action={savePhoto} submit="사진 올리기"><label>사진 고르기<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /></label></Form>
+        {v.has_photo && <div style={{ marginTop: 12 }}><Form action={savePhoto} submit="사진 지우기" className="red full" confirm="사진을 지울까요?"><input type="hidden" name="remove" value="1" /></Form></div>}</details></section>
+    <section className="card"><h2>누구에게 보여줄까요</h2><p className="sub">고르면 바로 저장됩니다. 비공개로 하면 다른 회원 화면에서 그 줄이 통째로 사라집니다.</p>
+      {Object.entries(ITEMS).map(([k, l]) => k === 'name' ? <p key={k}><b>{l}</b><br /><span className="sub">우리 클럽 회원에게는 늘 보입니다.</span></p>
+        : <AutoSelect key={k} name="scope" label={l} value={v.privacy[k]} options={scopes(k)} action={savePrivacy} hidden={{ item: k }} />)}
+      <p className="sub">휴대폰 번호는 비공개로 해도 회장과 총무는 볼 수 있습니다.</p></section>
+    <section className="card"><h2>내 정보 고치기</h2>
+      <details><summary>이름 표기, 생일, 이메일</summary><Form action={saveProfile}><Basic v={v} /></Form></details>
+      <details><summary>사업장</summary><Form action={saveProfile}><Work v={v} /></Form></details>
+      <details><summary>집</summary><Form action={saveProfile}><HomeF v={v} /></Form></details>
+      <details><summary>배우자</summary><Form action={saveSpouse}><p className="sub">배우자 본인의 동의를 받은 때만 적어 주세요. 이름을 비우고 저장하면 지워집니다.</p>
+        <label>배우자 이름<input name="spouse_name" defaultValue={v.spouse?.name ?? ''} /></label><label>배우자 휴대폰<input name="spouse_phone" type="tel" defaultValue={fmtPhone(v.spouse?.phone)} /></label>
+        <label className="check"><input type="checkbox" name="consented" /><span>배우자에게 동의를 받았습니다</span></label></Form></details></section>
+    <section className="card"><h2>내 정보를 열어 본 관리자</h2>{v.viewed.length ? <ul className="list">{v.viewed.map((x: any, i: number) => <li key={i}><span className="grow"><b>{x.who}</b><span className="sub" style={{ display: 'block' }}>{ACTIONS[x.action]}</span></span><span className="sub">{fmtTime(x.at)}</span></li>)}</ul> : <p className="sub">아직 없습니다.</p>}</section>
+    <div className="row"><Link className="btn line grow" href="/privacy">개인정보처리방침</Link><form action={logout} className="grow"><Submit className="line full">나가기</Submit></form></div>
+  </>;
+}

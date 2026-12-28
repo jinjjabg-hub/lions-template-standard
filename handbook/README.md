@@ -1,0 +1,40 @@
+# 회원수첩
+
+회원을 찾아 바로 전화하는 모바일 회원수첩. Next.js + Supabase.
+
+## 내 컴퓨터에서 실행하기
+
+도커와 Node 22 이상이 필요합니다. 문자는 실제로 나가지 않습니다.
+
+```
+npm install
+npm run db:start     # 개발용 DB 켜기
+npm run env          # .env.local 만들기
+npm run seed         # 지어낸 회원 36명 넣기
+npm run dev          # http://localhost:3000
+```
+
+연습용 번호는 `010-0000-1002`부터 `1028`까지이고 인증번호는 늘 `123456`입니다. 1004번이 총무입니다.
+1001번(회장)은 `npm run seed`가 보여주는 token으로 `/join/<token>`에서 가입합니다.
+
+## 확인하기
+
+```
+npm run typecheck
+npm test                                  # 권한과 가입, 퇴회 규칙
+npm run build && npm start                # 다른 창에서
+node e2e/flow.cjs <token> [화면 저장 폴더]   # 실제 화면 눌러 보기 (seed 직후에)
+node e2e/layout.cjs                       # 360px, 큰 글씨에서 화면 깨짐 보기
+```
+
+## 새 클럽 만들기
+
+DB에서 `select app.create_club('클럽 이름', '첫 관리자 이름', '01012345678');`을 실행하면 첫 관리자의 초대 token이 나옵니다. 클럽 이름이나 번호는 코드에 없습니다.
+클럽 자료(강령, 헌장 등)는 관리자 화면에서 쓰거나 `scripts/load-docs.ts`로 한꺼번에 넣습니다.
+
+## 지킬 것
+
+- 회원 정보는 표를 직접 읽지 않고 DB 함수로만 꺼냅니다. 누가 무엇을 볼 수 있는지는 `app.visible()` 한 곳에서 정합니다.
+- 새 화면을 만들 때 `SUPABASE_SECRET_KEY`로 회원 정보를 읽지 않습니다. 사진 보관함에만 씁니다.
+- 실제 명단, 클럽 자료, `.env` 파일은 저장소에 올리지 않습니다.
+- 개인정보처리방침(`/privacy`)은 초안입니다. 공개 전에 전문가 확인이 필요합니다.
