@@ -98,7 +98,7 @@ begin
   return r || jsonb_build_object(
     'positions', coalesce((select jsonb_agg(jsonb_build_object('term', app.term_label(o.term_id), 'club', c.name,
         'title', case when o.committee is not null then o.committee || ' ' || o.title else o.title end) order by t.starts_on desc, o.sort)
-      from public.positions o join public.terms t on t.id = o.term_id join public.clubs c on c.id = o.club_id where o.person_id = p.id), '[]'),
+      from public.positions o join public.terms t on t.id = o.term_id join public.clubs c on c.id = o.club_id where o.person_id = p.id and t.starts_on <= app.today()), '[]'),
     'together', coalesce((select jsonb_agg(jsonb_build_object('title', e.title, 'at', e.starts_at) order by e.starts_at desc)
       from public.event_responses a join public.event_responses b on b.event_id = a.event_id and b.person_id = p.id and b.attended
       join public.events e on e.id = a.event_id where a.person_id = app.me() and a.attended and p.id <> app.me()), '[]'));

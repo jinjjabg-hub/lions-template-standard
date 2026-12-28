@@ -7,8 +7,11 @@ let bad = 0; const ok = (name, cond, extra = '') => { if (!cond) bad++; console.
   await go(s, '/login'); await s.fill('[name=phone]', '010-0000-1004'); await s.click('text=인증번호 받기'); await s.fill('[name=code]', '123456'); await s.click('button:text-is("확인")'); await s.waitForSelector('.tabs');
   await go(s, '/members'); const id = (await s.locator('.list a.call').first().locator('xpath=../a[1]').getAttribute('href')).split('/').pop();
   await go(s, '/club'); const docs = await s.locator('a[href^="/club/"]').evaluateAll((l) => l.map((x) => x.getAttribute('href')));
+  await go(s, '/events'); const evs = await s.locator('a[href^="/events/"]').evaluateAll((l) => l.map((x) => x.getAttribute('href')));
+  await go(s, '/news'); const news = await s.locator('a[href^="/news/"]').evaluateAll((l) => l.map((x) => x.getAttribute('href')));
+  await go(s, '/admin/dues'); const due = await s.locator('a[href*="title="]').first().getAttribute('href');
   await go(s, '/'); ok('디자인 파일이 적용된다', (await s.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(241, 244, 249)');
-  for (const scale of [1, 1.6]) for (const u of ['/', '/members', '/members/' + id, '/org', '/events', '/club', '/me', '/admin', '/admin/members', '/admin/signup', '/admin/import', '/admin/officers', '/admin/docs', '/admin/club', '/admin/log', ...docs, '/privacy']) {
+  for (const scale of [1, 1.6]) for (const u of ['/', '/members', '/members/' + id, '/org', '/events', '/club', '/me', '/admin', '/admin/members', '/admin/signup', '/admin/import', '/admin/officers', '/admin/docs', '/admin/club', '/admin/log', ...docs, evs[0], '/admin' + evs[0], '/admin' + evs.at(-1), '/news', news[0], '/admin/events', '/admin/news', '/admin/dues', due, '/admin/attendance', '/admin/term', '/privacy']) {
     await go(s, u); await s.addStyleTag({ content: `html{font-size:${17 * scale}px !important}details>*{display:grid}` }); await s.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
     const r = await s.evaluate(() => { const w = document.documentElement.clientWidth; const vis = (e) => { const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
       return { over: document.documentElement.scrollWidth - w, cut: [...document.querySelectorAll('main *, header *, nav *')].filter((e) => { const b = vis(e); return b && (b.right > w + 1 || b.left < -1); }).slice(0, 3).map((e) => e.outerHTML.slice(0, 90)),

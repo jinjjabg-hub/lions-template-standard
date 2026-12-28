@@ -16,8 +16,8 @@ export const db = cache(async () => {
   });
 });
 
-/** 비공개 사진 보관함 전용. 권한 확인을 마친 뒤에만 쓴다. */
-const vault = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
+/** 비공개 사진 보관함과 앱 알림 발송 전용. 권한 확인을 마친 뒤에만 쓴다. */
+export const vault = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
 export const photos = () => vault().storage.from('photos');
 /** 바꾸거나 지운 사진, 삭제된 회원의 사진 파일을 보관함에서도 지운다 */
 export async function emptyTrash() {
@@ -46,6 +46,13 @@ export async function adminClub() {
   const x = await myClub();
   if (!x.admin) redirect('/');
   return x;
+}
+
+/** 회비는 회장, 총무, 재무가 보고 회장과 재무만 적는다 */
+export async function duesClub() {
+  const x = await myClub();
+  if (!x.club.roles.length) redirect('/');
+  return { ...x, edit: x.club.roles.some((r) => r !== 'secretary') };
 }
 
 export type Result = { ok?: string; error?: string } | null;

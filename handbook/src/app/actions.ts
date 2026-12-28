@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import sharp from 'sharp';
-import { AppError, adminClub, attempt, call, db, emptyTrash, photos, whoami, type Result } from '@/lib/supabase';
+import { AppError, adminClub, attempt, call, db, duesClub, emptyTrash, photos, whoami, type Result } from '@/lib/supabase';
+import { push } from '@/lib/push';
 import { readTable } from '@/lib/excel';
 import { preview, type Preview } from '@/lib/roster';
 import { isMobile, toIntl } from '@/lib/text';
@@ -160,4 +161,108 @@ export async function deleteDoc(_: Result, fd: FormData): Promise<Result> {
   const { error } = await (await db()).from('club_documents').delete().eq('id', s(fd, 'id'));
   if (error) return { error: '지우지 못했습니다.' };
   revalidatePath('/club', 'layout'); redirect('/admin/docs');
+}
+
+// 행사와 소식 --------------------------------------------------------------
+export async function answerEvent(_: Result, fd: FormData) {
+  return attempt(async () => { await call('answer_event', { p_event: s(fd, 'id'), p_answer: s(fd, 'answer') }); revalidatePath('/', 'layout'); return s(fd, 'answer') === 'yes' ? '참석으로 알렸습니다.' : '불참으로 알렸습니다.'; });
+}
+export async function saveEvent(_: Result, fd: FormData): Promise<Result> {
+  const { club } = await adminClub(), id = s(fd, 'id') || null;
+  let saved = '', note = '';
+  const r = await attempt(async () => {
+    const when = s(fd, 'starts_at');
+    saved = await call('save_event', { p_club: club.id, p_event: id, d: { ...pick(fd, ['title', 'place', 'body', 'answer_until']), starts_at: when && when.slice(0, 16) + ':00+09:00' } });
+    if (!id && fd.get('push') === 'on') note = await push('event_new', saved).catch((e) => (e as Error).message);
+    revalidatePath('/', 'layout');
+  });
+  if (r?.ok && !id) redirect(`/admin/events/${saved}${note ? '?note=' + encodeURIComponent(note) : ''}`);
+  return r;
+}
+export async function eventAction(_: Result, fd: FormData): Promise<Result> {
+  await adminClub();
+  const id = s(fd, 'id'), act = s(fd, 'do');
+  const r = await attempt(async () => {
+    if (act === 'remind') { const m = await push('event_remind', id); revalidatePath('/admin/events/' + id); return m; }
+    if (act === 'remove') await call('remove_event', { p_event: id });
+    else await call('cancel_event', { p_event: id, p_on: act === 'cancel' });
+    const m = act === 'cancel' ? await push('event_cancel', id).catch(() => '') : '';
+    revalidatePath('/', 'layout');
+    return act === 'cancel' ? `행사를 취소했습니다. ${m}` : '처리했습니다.';
+  });
+  if (r?.ok && act === 'remove') redirect('/events');
+  return r;
+}
+export async function answerFor(_: Result, fd: FormData) {
+  return attempt(async () => { await call('admin_answer', { p_event: s(fd, 'id'), p_person: s(fd, 'person_id'), p_answer: s(fd, 'answer') }); revalidatePath('/', 'layout'); });
+}
+export async function attend(event: string, persons: string[], on: boolean): Promise<Result> {
+  return attempt(() => call('set_attendance', { p_event: event, p_persons: persons, p_on: on }));
+}
+export async function saveNotice(_: Result, fd: FormData): Promise<Result> {
+  const { club } = await adminClub(), id = s(fd, 'id') || null;
+  let saved = '', note = '';
+  const r = await attempt(async () => {
+    saved = await call('save_notice', { p_club: club.id, p_notice: id, d: pick(fd, ['kind', 'title', 'body', 'about_person']) });
+    if (!id && fd.get('push') === 'on') note = await push('notice', saved).catch((e) => (e as Error).message);
+    revalidatePath('/', 'layout');
+  });
+  if (r?.ok && !id) redirect(`/news/${saved}${note ? '?note=' + encodeURIComponent(note) : ''}`);
+  return r;
+}
+export async function removeNotice(_: Result, fd: FormData): Promise<Result> {
+  const { club } = await adminClub();
+  const r = await attempt(async () => { await call('remove_notice', { p_club: club.id, p_notice: s(fd, 'id') }); revalidatePath('/', 'layout'); });
+  if (r?.ok) redirect('/news');
+  return r;
+}
+export async function savePush(x: { endpoint: string; key: string; auth: string }): Promise<Result> {
+  return attempt(async () => { await call('save_push', { p_endpoint: x.endpoint, p_key: x.key, p_auth: x.auth }); return '이 휴대폰으로 알림을 보내 드립니다.'; });
+}
+export async function removePush(endpoint: string): Promise<Result> {
+  return attempt(async () => { await call('remove_push', { p_endpoint: endpoint }); return '알림을 껐습니다.'; });
+}
+
+// 회비 --------------------------------------------------------------------
+const num = (v: string) => (/^\d+$/.test(v.replace(/[,\s원]/g, '')) ? Number(v.replace(/[,\s원]/g, '')) : null);
+export async function addDues(_: Result, fd: FormData): Promise<Result> {
+  const { club } = await duesClub();
+  return attempt(async () => {
+    const r = await call<{ added: number; skipped: number }>('add_dues', { p_club: club.id, p_term: s(fd, 'term'), p_title: s(fd, 'title'), p_amount: num(s(fd, 'amount')), p_due: s(fd, 'due_on') || null, p_persons: fd.getAll('person_id').map(String) });
+    revalidatePath('/', 'layout');
+    return `${r.added}명에게 청구했습니다.${r.skipped ? ` ${r.skipped}명은 이미 같은 회비가 있어 뺐습니다.` : ''}`;
+  });
+}
+export async function duesAction(_: Result, fd: FormData): Promise<Result> {
+  await duesClub();
+  return attempt(async () => {
+    const id = s(fd, 'id');
+    let m = '저장했습니다.';
+    switch (s(fd, 'do')) {
+      case 'pay': await call('add_payment', { p_charge: id, p_amount: num(s(fd, 'amount')), p_paid_on: s(fd, 'paid_on') || null, p_memo: s(fd, 'memo') }); break;
+      case 'full': m = `${await call('pay_in_full', { p_charges: fd.getAll('charge').map(String), p_paid_on: s(fd, 'paid_on') || null })}명을 완납으로 적었습니다.`; break;
+      case 'unpay': await call('remove_payment', { p_payment: id }); m = '지웠습니다.'; break;
+      case 'remove': await call('remove_charge', { p_charge: id }); m = '지웠습니다.'; break;
+      default: throw new AppError('알 수 없는 요청입니다.');
+    }
+    revalidatePath('/', 'layout');
+    return m;
+  });
+}
+
+// 회기 교체 -----------------------------------------------------------------
+export async function termAction(_: Result, fd: FormData): Promise<Result> {
+  const { club } = await adminClub();
+  return attempt(async () => {
+    let m = '저장했습니다.';
+    switch (s(fd, 'do')) {
+      case 'start': await call('start_next_term', { p_club: club.id }); m = '다음 회기를 준비합니다.'; break;
+      case 'copy': m = `${await call('copy_officers', { p_club: club.id })}명을 가져왔습니다.`; break;
+      case 'info': await call('save_club_term', { p_club: club.id, p_term: s(fd, 'term'), p_ordinal: num(s(fd, 'ordinal')), p_slogan: s(fd, 'slogan') }); break;
+      case 'hand': await call('hand_over', { p_club: club.id, p_president: s(fd, 'president') || null, p_secretary: s(fd, 'secretary') || null, p_treasurer: s(fd, 'treasurer') || null }); m = '권한을 넘겼습니다.'; break;
+      default: throw new AppError('알 수 없는 요청입니다.');
+    }
+    revalidatePath('/', 'layout');
+    return m;
+  });
 }
