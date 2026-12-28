@@ -38,6 +38,8 @@ const ok = (name, cond, extra = '') => { if (!cond) bad++; console.log(cond ? '�
   await go(m, '/me'); await m.click('summary:text("사진 바꾸기")'); await m.setInputFiles('[name=photo]', { name: 'a.jpg', mimeType: 'image/jpeg', buffer: await sharp({ create: { width: 1200, height: 1600, channels: 3, background: '#7fa3d6' } }).jpeg().toBuffer() });
   await m.click('text=사진 올리기'); await m.waitForSelector('text=사진을 바꿨습니다'); const src = await m.locator('img.face').first().getAttribute('src');
   ok('사진이 보인다', (await p.request.get(URL0 + src)).status() === 200); ok('로그인하지 않으면 사진 주소를 알아도 막힌다', (await (await open()).request.get(URL0 + src)).status() === 401);
+  const big = await sharp(require('crypto').randomBytes(3000 * 2400 * 3), { raw: { width: 3000, height: 2400, channels: 3 } }).jpeg({ quality: 95 }).toBuffer(); await go(m, '/me'); await m.click('summary:text("사진 바꾸기")'); await m.setInputFiles('[name=photo]', { name: 'big.jpg', mimeType: 'image/jpeg', buffer: big });
+  const [sent] = await Promise.all([m.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/me')), m.click('text=사진 올리기')]); await m.waitForSelector('text=사진을 바꿨습니다'); const size = (sent.postDataBuffer() ?? Buffer.alloc(0)).length; ok('큰 휴대폰 사진은 줄여서 보낸다', big.length > 5e6 && size < 4e6, big.length + ' → ' + size);
   // 공개 범위
   await m.selectOption('form:has([value=photo]) select', 'private'); await m.waitForSelector('form:has([value=photo]) .msg.ok'); ok('사진을 비공개로 하면 바로 막힌다', (await p.request.get(URL0 + src)).status() === 404);
   await m.selectOption('form:has([value=phone]) select', 'private'); await m.waitForSelector('form:has([value=phone]) .msg.ok');

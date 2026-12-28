@@ -1,4 +1,6 @@
 export const fmtPhone = (p?: string | null) => (p ?? '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+/** 한 번에 올릴 수 있는 파일 크기. 서버(Vercel)가 4.5MB까지 받는다 */
+export const MAX_FILE = 4_000_000;
 /** 시각이 붙어 있으면 한국 날짜로 바꾼다 */
 export const fmtDate = (d?: string | null) => (d ? (d.length > 10 ? toInput(d) : d).slice(0, 10).replaceAll('-', '. ') : '');
 export const fmtTime = (d: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d));

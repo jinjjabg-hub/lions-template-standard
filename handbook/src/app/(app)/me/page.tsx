@@ -1,3 +1,4 @@
+import { PhotoForm } from '@/components/photo';
 import Link from 'next/link';
 import { call, db, whoami } from '@/lib/supabase';
 import { redirect } from 'next/navigation';
@@ -20,7 +21,7 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ wel
     <h1>내 정보</h1>
     {hi && <p className="msg ok">가입했습니다. 내 정보가 맞는지, 누구에게 보일지 한 번 봐 주세요.</p>}
     <section className="card"><div className="row" style={{ gap: 18 }}><Face id={v.id} name={v.name} has={v.has_photo} big /><div className="grow"><h2>{v.name}</h2><p>{fmtPhone(v.phone)}</p><p className="sub">이름과 번호는 총무가 고칩니다.</p></div></div>
-      <details><summary>사진 바꾸기</summary><Form action={savePhoto} submit="사진 올리기"><label>사진 고르기<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" /></label></Form>
+      <details><summary>사진 바꾸기</summary><PhotoForm />
         {v.has_photo && <div style={{ marginTop: 12 }}><Form action={savePhoto} submit="사진 지우기" className="red full" confirm="사진을 지울까요?"><input type="hidden" name="remove" value="1" /></Form></div>}</details></section>
     <section className="card"><h2>내 회비</h2>{owe.length ? <><p>낼 돈 <b>{won(owe.reduce((n, c) => n + c.left, 0))}</b></p><ul className="list">{owe.map((c) => <li key={c.id}><span className="grow"><b>{c.title}</b>{c.due_on && <span className="sub" style={{ display: 'block' }}>{fmtDate(c.due_on)}까지{c.due_on < today() && ' (지남)'}</span>}</span><b>{won(c.left)}</b></li>)}</ul>{info.dues_account && <p className="sub">계좌: {info.dues_account}</p>}</> : <p>{dues.length ? '낼 회비가 없습니다.' : '아직 청구된 회비가 없습니다.'}</p>}
       {dues.some((c) => c.dues_payments.length) && <details><summary>낸 기록 보기</summary><ul className="list">{dues.flatMap((c) => c.dues_payments.map((p, i) => <li key={c.id + i}><span className="grow">{c.title}<span className="sub" style={{ display: 'block' }}>{fmtDate(p.paid_on)}</span></span><span>{won(p.amount)}</span></li>))}</ul></details>}

@@ -41,6 +41,12 @@ NODE_EXTRA_CA_CERTS=/tmp/pt.crt npm start
 PUSH_TEST_CERT=/tmp/pt node e2e/ops.cjs
 ```
 
+## 시험용으로 인터넷에 올리기
+
+`node scripts/trial-sql.mjs <저장할 파일>`이 자료 구조와 지어낸 회원을 한 파일로 만듭니다. 빈 Supabase 프로젝트의 SQL Editor에서 한 번 실행합니다.
+서버는 Vercel 서울(`vercel.json`)에 두고, 넣을 값은 `.env.example`에 있습니다. `TRIAL=1`이면 화면 맨 위에 시험용이라고 뜹니다.
+시험용에는 실제 회원을 넣지 않습니다. 인증번호가 고정이라 번호를 아는 사람은 누구나 들어올 수 있습니다.
+
 ## 지킬 것
 
 - 회원 정보는 표를 직접 읽지 않고 DB 함수로만 꺼냅니다. 누가 무엇을 볼 수 있는지는 `app.visible()` 한 곳에서 정합니다.

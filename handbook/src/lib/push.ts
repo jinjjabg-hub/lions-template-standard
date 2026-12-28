@@ -11,7 +11,7 @@ export async function push(kind: 'event_new' | 'event_remind' | 'event_cancel' |
   const { data, error } = await vault().rpc('push_take', { p_batch: q.batch });
   if (error) return '앱 알림을 보내지 못했습니다.';
   const list = data as { endpoint: string; p256dh: string; auth: string; person_id: string; title: string; body: string; url: string }[];
-  const vapidDetails = { subject: process.env.VAPID_SUBJECT!, publicKey: pushKey(), privateKey: process.env.VAPID_PRIVATE_KEY! };
+  const vapidDetails = { subject: process.env.VAPID_SUBJECT || `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? 'example.com'}`, publicKey: pushKey(), privateKey: process.env.VAPID_PRIVATE_KEY! };
   const reached = new Set<string>(), gone: string[] = [];
   for (let i = 0; i < list.length; i += 20) await Promise.all(list.slice(i, i + 20).map(async (s) => {
     try {

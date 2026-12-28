@@ -2,9 +2,11 @@
 import { useActionState } from 'react';
 import { commitRoster, readRoster, type ImportState } from '@/app/actions';
 import { Form, Msg, Submit } from '@/components/client';
-import { fmtPhone } from '@/lib/text';
+import { fmtPhone, MAX_FILE } from '@/lib/text';
+// 서버가 받지 못할 만큼 크면 보내기 전에 알린다
+const read = async (prev: ImportState, fd: FormData): Promise<ImportState> => ((fd.get('file') as File).size > MAX_FILE ? { error: '파일이 너무 큽니다. 엑셀 안의 사진을 지우고 다시 올려 주세요.' } : readRoster(prev, fd));
 export function Import() {
-  const [r, run] = useActionState<ImportState, FormData>(readRoster, null);
+  const [r, run] = useActionState<ImportState, FormData>(read, null);
   const good = r?.rows?.filter((x) => !x.errors.length) ?? [], bad = r?.rows?.filter((x) => x.errors.length) ?? [], warn = good.filter((x) => x.warnings.length);
   return <><form className="card" action={run}><h2>2. 파일 고르기</h2><label>엑셀 파일<input type="file" name="file" accept=".xlsx" required /></label><Submit className="full">미리보기</Submit><p className="sub">미리보기만으로는 아무것도 저장하지 않습니다.</p><Msg r={r?.rows ? null : r} /></form>
     {r?.rows && <section className="card"><h2>3. 확인하고 올리기</h2><p><b>{good.length}명</b>을 올릴 수 있고, <b>{bad.length}줄</b>은 고쳐야 합니다.</p>
