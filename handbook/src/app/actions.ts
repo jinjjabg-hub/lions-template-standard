@@ -47,19 +47,26 @@ export async function saveProfile(_: Result, fd: FormData) {
     await call('update_my_profile', { d }); revalidatePath('/me');
   });
 }
+/** 480px 정사각형으로 줄여 비공개 보관함에 넣고 경로를 돌려준다. 사진 속 위치 정보도 지워진다. */
+async function storePhoto(person: string, file: File) {
+  let img: Buffer;
+  try {
+    const raw = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 80_000_000 }).rotate().toBuffer({ resolveWithObject: true });
+    // 세로 사진은 얼굴이 위쪽에 있다. 위를 기준으로 잘라야 머리가 잘리지 않는다.
+    img = await sharp(raw.data).resize(480, 480, { fit: 'cover', position: raw.info.height > raw.info.width ? 'top' : 'attention' }).flatten({ background: '#fff' }).webp({ quality: 80 }).toBuffer();
+  } catch { throw new AppError('이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.'); }
+  const path = `${person}/${randomUUID()}.webp`;
+  const { error } = await photos().upload(path, img, { contentType: 'image/webp' });
+  if (error) throw new AppError('사진을 올리지 못했습니다. 잠시 뒤에 다시 해 주세요.', error);
+  return path;
+}
 export async function savePhoto(_: Result, fd: FormData) {
   return attempt(async () => {
     const me = await whoami(), file = fd.get('photo');
     if (!me.person_id) throw new AppError('로그인이 필요합니다.');
     if (s(fd, 'remove')) { await call('set_my_photo', { p_path: null }); await emptyTrash(); revalidatePath('/me'); return '사진을 지웠습니다.'; }
     if (!(file instanceof File) || !file.size) throw new AppError('사진을 골라 주세요.');
-    let img: Buffer;
-    // 크기를 줄이면서 사진 속 위치 정보도 지운다
-    try { img = await sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 80_000_000 }).rotate().resize(480, 480, { fit: 'cover', position: 'attention' }).webp({ quality: 80 }).toBuffer(); }
-    catch { throw new AppError('이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.'); }
-    const path = `${me.person_id}/${randomUUID()}.webp`;
-    const { error } = await photos().upload(path, img, { contentType: 'image/webp' });
-    if (error) throw new AppError('사진을 올리지 못했습니다. 잠시 뒤에 다시 해 주세요.', error);
+    const path = await storePhoto(me.person_id, file);
     await call('set_my_photo', { p_path: path }); await emptyTrash(); revalidatePath('/me');
     return '사진을 바꿨습니다.';
   });
@@ -115,6 +122,15 @@ export async function commitRoster(_: Result, fd: FormData): Promise<Result> {
     const r = await call<{ added: number; skipped: number }>('import_members', { p_club: club.id, p_rows: JSON.parse(s(fd, 'rows')) });
     revalidatePath('/', 'layout');
     return `${r.added}명을 명단에 넣었습니다.${r.skipped ? ` ${r.skipped}명은 겹쳐서 뺐습니다.` : ''}`;
+  });
+}
+/** 관리자가 회원 한 명의 사진을 넣는다. 올리기 전에 이 클럽 회원인지 먼저 본다. */
+export async function putPhoto(fd: FormData): Promise<Result> {
+  const { club } = await adminClub(), id = s(fd, 'person_id'), file = fd.get('photo');
+  return attempt(async () => {
+    if (!(file instanceof File) || !file.size) throw new AppError('사진을 골라 주세요.');
+    if (!(await call<{ id: string }[]>('photo_targets', { p_club: club.id })).some((x) => x.id === id)) throw new AppError('우리 클럽 회원이 아닙니다.');
+    await call('admin_set_photo', { p_club: club.id, p_person: id, p_path: await storePhoto(id, file) }); await emptyTrash();
   });
 }
 export type InviteState = { token?: string; error?: string; ok?: string } | null;

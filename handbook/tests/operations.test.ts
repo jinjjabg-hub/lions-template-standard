@@ -17,6 +17,21 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => { await clean(P); await db.end(); });
 
+describe('관리자가 올리는 회원 사진', () => {
+  const put = (u: User, id: string, path = `${id}/${crypto.randomUUID()}.webp`) => rpc(u, 'admin_set_photo', { p_club: A, p_person: id, p_path: path });
+  it('회장과 총무만 우리 클럽 회원에게 넣고, 기록이 남는다', async () => {
+    await put(sec, m1.id); await put(sec, m1.id); await put(pres, off.id);
+    for (const u of [m2, tre, bSec, b1]) { await expect(put(u, m1.id)).rejects.toThrow('권한'); await expect(rpc(u, 'photo_targets', { p_club: A })).rejects.toThrow('권한'); }
+    await expect(put(sec, b1.id)).rejects.toThrow('우리 클럽'); await expect(put(sec, m1.id, `${m2.id}/a.webp`)).rejects.toThrow('저장하지'); await expect(put(sec, m1.id, '../a.webp')).rejects.toThrow('저장하지');
+    expect((await sql(`select 1 from public.audit_logs where club_id=$1 and action='set_photo'`, [A])).length).toBe(3);
+    expect(+(await one('select count(*) from app.photo_trash where path like $1', [m1.id + '/%']))).toBe(1);
+  });
+  it('올려도 가입하지 않은 회원의 사진과 비공개 사진은 보이지 않는다', async () => {
+    expect(await rpc(m2, 'photo_path', { p_person: m1.id })).toContain(m1.id); expect(await rpc(m2, 'photo_path', { p_person: off.id })).toBeNull();
+    await scope(m1, 'photo', 'private'); expect(await rpc(m2, 'photo_path', { p_person: m1.id })).toBeNull(); await scope(m1, 'photo', 'club');
+  });
+});
+
 describe('행사와 출석', () => {
   it('총무가 행사를 만들고, 회원은 답하고 바꿀 수 있다', async () => {
     const id = await event(3);

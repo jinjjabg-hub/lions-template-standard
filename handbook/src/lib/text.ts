@@ -27,7 +27,7 @@ export const TITLES = ['회장', '직전회장', '제1부회장', '제2부회장
 export const ACTIONS: Record<string, string> = {
   view_private: '비공개 항목까지 열어 봄', edit_member: '회원 정보 고침', add_member: '회원 더함', withdraw: '퇴회 처리', restore: '퇴회 되돌림', erase: '완전 삭제',
   unlink_account: '로그인 끊음', create_invite: '초대 링크 만듦', revoke_invites: '초대 링크 닫음', approve_signup: '가입 승인', reject_signup: '가입 거절',
-  add_position: '임원 넣음', remove_position: '임원 뺌', grant_role: '관리 권한 줌', revoke_role: '관리 권한 뺌', import_members: '명단 올림', export_roster: '명단 내려받음', edit_club: '클럽 정보 고침',
+  add_position: '임원 넣음', remove_position: '임원 뺌', grant_role: '관리 권한 줌', revoke_role: '관리 권한 뺌', import_members: '명단 올림', set_photo: '회원 사진 올림', export_roster: '명단 내려받음', edit_club: '클럽 정보 고침',
   add_event: '행사 만듦', edit_event: '행사 고침', cancel_event: '행사 취소', reopen_event: '행사 취소 되돌림', remove_event: '행사 지움',
   add_notice: '소식 씀', edit_notice: '소식 고침', remove_notice: '소식 지움',
   add_dues: '회비 청구', add_payment: '회비 받음', remove_payment: '회비 받은 기록 지움', remove_charge: '회비 청구 지움',
