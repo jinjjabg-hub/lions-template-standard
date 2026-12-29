@@ -1,4 +1,4 @@
-import { PhotoForm } from '@/components/photo';
+import { SpousePhotoForm, PhotoForm } from '@/components/photo';
 import Link from 'next/link';
 import { call, db, whoami } from '@/lib/supabase';
 import { redirect } from 'next/navigation';
@@ -7,7 +7,7 @@ import { Basic, HomeF, Work } from '@/components/fields';
 import { Face } from '@/components/ui';
 import { Logout, PushSwitch } from '@/components/ops';
 import { pushKey } from '@/lib/push';
-import { savePhoto, savePrivacy, saveProfile, saveSpouse } from '@/app/actions';
+import { savePhoto, savePrivacy, saveSpousePhoto, saveProfile, saveSpouse } from '@/app/actions';
 import { ACTIONS, ITEMS, SCOPES, fmtDate, fmtPhone, fmtTime, today, won, type Scope } from '@/lib/text';
 export default async function Me({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const club = (await whoami()).clubs[0];
@@ -36,9 +36,10 @@ export default async function Me({ searchParams }: { searchParams: Promise<{ wel
       <details><summary>이름 표기, 생일, 이메일</summary><Form action={saveProfile}><Basic v={v} /></Form></details>
       <details><summary>사업장</summary><Form action={saveProfile}><Work v={v} /></Form></details>
       <details><summary>집</summary><Form action={saveProfile}><HomeF v={v} /></Form></details>
-      <details><summary>배우자</summary><Form action={saveSpouse}><p className="sub">배우자 본인의 동의를 받은 때만 적어 주세요. 이름을 비우고 저장하면 지워집니다.</p>
+      <details><summary>배우자</summary><Form action={saveSpouse}><p className="sub">배우자 본인의 동의를 받은 때만 적어 주세요. 위에서 비공개로 하지 않으면 우리 클럽 회원에게 보입니다. 이름을 비우고 저장하면 사진까지 지워집니다.</p>
         <label>배우자 이름<input name="spouse_name" defaultValue={v.spouse?.name ?? ''} /></label><label>배우자 휴대폰<input name="spouse_phone" type="tel" defaultValue={fmtPhone(v.spouse?.phone)} /></label>
-        <label className="check"><input type="checkbox" name="consented" /><span>배우자에게 동의를 받았습니다</span></label></Form></details></section>
+        <label className="check"><input type="checkbox" name="consented" /><span>배우자에게 동의를 받았습니다</span></label></Form>
+        {v.spouse && <div style={{ display: 'grid', gap: 12, marginTop: 20 }}>{v.spouse.has_photo && <><img className="face big" src={`/api/photo/${v.id}?spouse`} alt="배우자 사진" loading="lazy" /><Form action={saveSpousePhoto} submit="배우자 사진 지우기" className="red full" confirm="배우자 사진을 지울까요?"><input type="hidden" name="remove" value="1" /></Form></>}<SpousePhotoForm /></div>}</details></section>
     <section className="card"><h2>내 정보를 열어 본 관리자</h2>{v.viewed.length ? <ul className="list">{v.viewed.map((x: any, i: number) => <li key={i}><span className="grow"><b>{x.who}</b><span className="sub" style={{ display: 'block' }}>{ACTIONS[x.action]}</span></span><span className="sub">{fmtTime(x.at)}</span></li>)}</ul> : <p className="sub">아직 없습니다.</p>}</section>
     <div className="row"><Link className="btn line grow" href="/privacy">개인정보처리방침</Link><Logout /></div>
   </>;

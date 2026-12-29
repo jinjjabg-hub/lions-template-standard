@@ -47,7 +47,7 @@ export async function saveProfile(_: Result, fd: FormData) {
     await call('update_my_profile', { d }); revalidatePath('/me');
   });
 }
-/** 480px 정사각형으로 줄여 비공개 보관함에 넣고 경로를 돌려준다. 사진 속 위치 정보도 지워진다. */
+/** 줄여서 비공개 보관함에 넣고 경로를 돌려준다. 480px 정사각형. 사진 속 위치 정보도 지워진다. */
 async function storePhoto(person: string, file: File) {
   let img: Buffer;
   try {
@@ -124,13 +124,28 @@ export async function commitRoster(_: Result, fd: FormData): Promise<Result> {
     return `${r.added}명을 명단에 넣었습니다.${r.skipped ? ` ${r.skipped}명은 겹쳐서 뺐습니다.` : ''}`;
   });
 }
-/** 관리자가 회원 한 명의 사진을 넣는다. 올리기 전에 이 클럽 회원인지 먼저 본다. */
+export async function saveSpousePhoto(_: Result, fd: FormData) {
+  return attempt(async () => {
+    const id = (await whoami()).person_id, file = fd.get('photo');
+    if (!id) throw new AppError('로그인이 필요합니다.');
+    if (s(fd, 'remove')) await call('set_my_spouse_photo', { p_path: null });
+    else if (!(file instanceof File) || !file.size) throw new AppError('사진을 골라 주세요.');
+    else if (fd.get('consented') !== 'on') throw new AppError('배우자 본인의 동의를 받은 뒤에 올릴 수 있습니다.');
+    else await call('set_my_spouse_photo', { p_path: await storePhoto(id, file) });
+    await emptyTrash(); revalidatePath('/me'); return s(fd, 'remove') ? '사진을 지웠습니다.' : '사진을 바꿨습니다.';
+  });
+}
+/** 관리자가 회원 한 명의 사진이나 배우자 사진을 넣는다. 올리기 전에 이 클럽 회원인지 먼저 본다. */
 export async function putPhoto(fd: FormData): Promise<Result> {
-  const { club } = await adminClub(), id = s(fd, 'person_id'), file = fd.get('photo');
+  const { club } = await adminClub(), id = s(fd, 'person_id'), spouse = s(fd, 'spouse'), agreed = fd.get('consented') === 'on', file = fd.get('photo');
   return attempt(async () => {
     if (!(file instanceof File) || !file.size) throw new AppError('사진을 골라 주세요.');
     if (!(await call<{ id: string }[]>('photo_targets', { p_club: club.id })).some((x) => x.id === id)) throw new AppError('우리 클럽 회원이 아닙니다.');
-    await call('admin_set_photo', { p_club: club.id, p_person: id, p_path: await storePhoto(id, file) }); await emptyTrash();
+    if (spouse && !agreed) throw new AppError('배우자 본인의 동의를 받은 뒤에 저장할 수 있습니다.');
+    const path = await storePhoto(id, file);
+    if (spouse) await call('admin_set_spouse', { p_club: club.id, p_person: id, p_name: spouse, p_path: path, p_consented: agreed });
+    else await call('admin_set_photo', { p_club: club.id, p_person: id, p_path: path });
+    await emptyTrash();
   });
 }
 export type InviteState = { token?: string; error?: string; ok?: string } | null;

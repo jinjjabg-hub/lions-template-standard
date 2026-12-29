@@ -93,7 +93,7 @@ begin
   end if;
   if 'home' = any (it) then r := r || jsonb_strip_nulls(jsonb_build_object('home_address', p.home_address, 'home_phone', p.home_phone)); end if;
   if 'spouse' = any (it) then
-    r := r || coalesce((select jsonb_strip_nulls(jsonb_build_object('spouse_name', s.name, 'spouse_phone', s.phone)) from public.spouses s where s.person_id = p.id), '{}');
+    r := r || coalesce((select jsonb_strip_nulls(jsonb_build_object('spouse_name', s.name, 'spouse_phone', s.phone, 'has_spouse_photo', case when s.photo_path is not null then true end)) from public.spouses s where s.person_id = p.id), '{}');
   end if;
   return r || jsonb_build_object(
     'positions', coalesce((select jsonb_agg(jsonb_build_object('term', app.term_label(o.term_id), 'club', c.name,
@@ -146,7 +146,7 @@ create function public.my_profile() returns jsonb language sql stable security d
     'has_photo', p.photo_path is not null,
     'privacy', (select jsonb_object_agg(i.item, coalesce(s.scope, i.default_scope)) from app.items i left join public.privacy_settings s on s.item = i.item and s.person_id = p.id),
     'other_clubs_consent', exists (select 1 from public.consents where user_id = auth.uid() and kind = 'other_clubs'),
-    'spouse', (select to_jsonb(s) - 'person_id' from public.spouses s where s.person_id = p.id),
+    'spouse', (select to_jsonb(s) - 'person_id' - 'photo_path' || jsonb_build_object('has_photo', s.photo_path is not null) from public.spouses s where s.person_id = p.id),
     'positions', coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'title', coalesce(o.committee || ' ', '') || o.title, 'show_linked', o.show_linked) order by o.sort)
       from public.positions o join public.terms t on t.id = o.term_id where o.person_id = p.id and app.today() between t.starts_on and t.ends_on), '[]'),
     'viewed', coalesce((select jsonb_agg(x) from (select a.at, a.actor_name as who, a.action from public.audit_logs a

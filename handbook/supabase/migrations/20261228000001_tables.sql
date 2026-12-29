@@ -87,6 +87,7 @@ create index on public.people (phone);
 create table public.spouses (
   person_id uuid primary key references public.people on delete cascade,
   name text not null, phone text, birth_date date, birth_lunar boolean not null default false,
+  photo_path text, -- 배우자 사진
   consented_on date not null
 );
 
@@ -141,7 +142,7 @@ create unique index club_roles_current on public.club_roles (club_id, person_id,
 create table app.items (item text primary key, default_scope text not null, sort int not null);
 insert into app.items values
   ('name', 'club', 1), ('photo', 'club', 2), ('phone', 'club', 3), ('business', 'club', 4),
-  ('email', 'club', 5), ('birthday', 'club', 6), ('home', 'private', 7), ('spouse', 'private', 8);
+  ('email', 'club', 5), ('birthday', 'club', 6), ('home', 'private', 7), ('spouse', 'club', 8);
 create function app.rank(p text) returns int language sql immutable set search_path = '' as
 $$ select case p when 'private' then 0 when 'club' then 1 when 'linked' then 2 when 'district' then 3 end $$;
 

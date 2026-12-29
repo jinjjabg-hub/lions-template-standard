@@ -30,6 +30,23 @@ describe('관리자가 올리는 회원 사진', () => {
     expect(await rpc(m2, 'photo_path', { p_person: m1.id })).toContain(m1.id); expect(await rpc(m2, 'photo_path', { p_person: off.id })).toBeNull();
     await scope(m1, 'photo', 'private'); expect(await rpc(m2, 'photo_path', { p_person: m1.id })).toBeNull(); await scope(m1, 'photo', 'club');
   });
+  it('배우자 사진은 배우자 동의를 확인한 때만 넣고, 우리 클럽에만 보인다', async () => {
+    const put2 = (u: User, id: string, ok = true, path = `${id}/${crypto.randomUUID()}.webp`) => rpc(u, 'admin_set_spouse', { p_club: A, p_person: id, p_name: '배우자가', p_path: path, p_consented: ok });
+    const see = (u: User, id = m1.id) => rpc(u, 'spouse_photo_path', { p_person: id });
+    await expect(put2(sec, m1.id, false)).rejects.toThrow('동의'); await expect(put2(sec, m1.id, true, `${m2.id}/a.webp`)).rejects.toThrow('저장하지'); await expect(put2(sec, b1.id)).rejects.toThrow('우리 클럽');
+    for (const u of [m2, tre, bSec]) await expect(put2(u, m1.id)).rejects.toThrow('권한');
+    await put2(sec, m1.id); await put2(sec, off.id);
+    expect(await see(m2)).toContain(m1.id); expect(await rpc(m2, 'member_card', { p_person: m1.id })).toMatchObject({ spouse_name: '배우자가', has_spouse_photo: true });
+    expect(await see(m2, off.id)).toBeNull(); expect(await see(b1)).toBeNull(); expect(JSON.stringify(await rpc(b1, 'member_card', { p_person: m1.id }))).not.toMatch(/spouse|배우자가/);
+    expect(JSON.stringify(await rpc(m1, 'my_profile'))).not.toContain('.webp');
+    await scope(m1, 'spouse', 'private'); expect(await see(m2)).toBeNull(); expect(JSON.stringify(await rpc(m2, 'member_card', { p_person: m1.id }))).not.toMatch(/spouse|배우자가/); expect(await see(m1)).toContain(m1.id); await scope(m1, 'spouse', 'club');
+  });
+  it('본인이 배우자 사진을 지우거나 배우자를 지우면 파일도 버린다', async () => {
+    const old = await rpc(m1, 'spouse_photo_path', { p_person: m1.id }), next = `${m1.id}/${crypto.randomUUID()}.webp`, trashed = async (x: string) => (await sql('select 1 from app.photo_trash where path=$1', [x])).length;
+    await expect(rpc(m1, 'set_my_spouse_photo', { p_path: `${m2.id}/a.webp` })).rejects.toThrow('저장하지'); await expect(rpc(m2, 'set_my_spouse_photo', { p_path: `${m2.id}/a.webp` })).rejects.toThrow('이름을 먼저');
+    await rpc(m1, 'set_my_spouse_photo', { p_path: next }); expect([await trashed(old), await trashed(next)]).toEqual([1, 0]);
+    await rpc(m1, 'save_my_spouse', { p_name: '', p_phone: '', p_consented: false }); expect(await trashed(next)).toBe(1); expect(await rpc(m2, 'spouse_photo_path', { p_person: m1.id })).toBeNull();
+  });
 });
 
 describe('행사와 출석', () => {

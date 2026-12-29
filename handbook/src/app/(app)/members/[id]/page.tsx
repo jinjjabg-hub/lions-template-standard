@@ -22,9 +22,10 @@ export default async function Card({ params }: { params: Promise<{ id: string }>
       {self && <Link className="btn line full" href="/me">내 정보 고치기</Link>}
       {admin && c.rel === 'club' && <Link className="btn line full" href={`/admin/members/${id}`}>명단 고치기</Link>}</div>
     {(c.company || c.industry || c.work_address || c.work_phone) && <section className="card"><h2>사업장</h2><Info rows={[['상호', c.company], ['업종', c.industry], ['주소', c.work_address], ['전화', tel(c.work_phone)], ['팩스', c.work_fax]]} /></section>}
-    {(c.email || c.birthday || c.home_address || c.home_phone || c.spouse_name || c.sponsor_name || c.name_en) && <section className="card"><h2>더 알아보기</h2><Info rows={[
+    {(c.email || c.birthday || c.home_address || c.home_phone || c.sponsor_name || c.name_en) && <section className="card"><h2>더 알아보기</h2><Info rows={[
       ['영문 이름', c.name_en], ['이메일', c.email && <a href={`mailto:${c.email}`}>{c.email}</a>], ['생일', c.birthday && `${+c.birthday.slice(0, 2)}월 ${+c.birthday.slice(3)}일${c.birth_lunar ? ' (음력)' : ''}`],
-      ['집 주소', c.home_address], ['집 전화', tel(c.home_phone)], ['배우자', c.spouse_name && <>{c.spouse_name} {tel(fmtPhone(c.spouse_phone))}</>], ['스폰서', c.sponsor_name]]} /></section>}
+      ['집 주소', c.home_address], ['집 전화', tel(c.home_phone)], ['스폰서', c.sponsor_name]]} /></section>}
+    {c.spouse_name && <section className="card"><h2>배우자</h2><div className="row">{c.has_spouse_photo && <img className="face mid" src={`/api/photo/${id}?spouse`} alt={`${c.spouse_name}님 사진`} loading="lazy" />}<div className="grow"><p><b>{c.spouse_name}</b></p>{c.spouse_phone && <p>{tel(fmtPhone(c.spouse_phone))}</p>}</div></div></section>}
     {c.positions.length > 0 && <section className="card"><h2>맡은 직책</h2><ul className="list">{c.positions.map((p: any, i: number) => <li key={i}><span className="grow">{p.title}{p.club !== c.club_name && <span className="sub"> · {p.club}</span>}</span><span className="sub">{p.term}</span></li>)}</ul></section>}
     {c.together.length > 0 && <section className="card"><h2>함께한 자리</h2><ul className="list">{c.together.map((e: any, i: number) => <li key={i}><span className="grow">{e.title}</span><span className="sub">{fmtTime(e.at)}</span></li>)}</ul></section>}
     {!self && <section className="card"><h2>나만 보는 메모</h2><Form action={saveNote} submit="메모 저장" className="line full"><input type="hidden" name="person_id" value={id} /><textarea name="body" aria-label="나만 보는 메모" maxLength={2000} defaultValue={note?.body ?? ''} placeholder="다른 사람에게는 보이지 않습니다" /></Form></section>}
